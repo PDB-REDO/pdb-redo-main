@@ -159,6 +159,8 @@ set VERSION = '8.23' #PDB-REDO version
 # - Elliptical resolution is now always calculated with a new tool called Compel.
 # - Elliptical data truncation is used when the reported completeness is likely the elliptical completeness. This reduces
 #   model bias in the maps.
+# - Bugfix in the metal site validation.
+# - Rewrite of the base pair hydrogen bond restraint generation that improves performance and removes a few small bugs.
 #
 # Version 8.22:
 # - Updated the code to move all mmcql runs to the new version.
@@ -4847,29 +4849,7 @@ if (($GOT_NUC == 'T' || $DOHOMOLOGY == 1 || $DOLOOPS == 1) && ! -e $WORKDIR/nucl
     awk '{if (NF < 68) {print $0}}' $WORKDIR/tstack.rest | grep -v 'plan 3' > $WORKDIR/stacking.rest
     
     #Create base-pair H-bond restraints 
-    python3 $TOOLS/bphbond.py $WORKDIR/${PDBID}_fixDMC.cif $TOOLS/x3dna-dssr > $WORKDIR/bphbond.tmp
-    
-    #Clean the restraints
-    
-    #Make list of all atoms with alternates
-    $TOOLS/mmcql -c "SELECT auth_asym_id,auth_seq_id,auth_atom_id FROM atom_site WHERE label_alt_id IS NOT NULL;" $WORKDIR/${PDBID}_fixDMC.cif >& $WORKDIR/allalt.list
-    
-    #Loop over all restraints
-    foreach REST (`cat $WORKDIR/bphbond.tmp | tr ' ' '_'`) 
-      set CHID1 = `echo $REST | cut -d '_' -f 5`
-      set RESN1 = `echo $REST | cut -d '_' -f 7`
-      set ATOM1 = `echo $REST | cut -d '_' -f 11`
-      set CHID2 = `echo $REST | cut -d '_' -f 14`
-      set RESN2 = `echo $REST | cut -d '_' -f 16`
-      set ATOM2 = `echo $REST | cut -d '_' -f 20`
-      
-      #Only write out restraint if neither party is in the list of atoms with alternates
-      if (`grep $CHID1 $WORKDIR/allalt.list | grep -w -e "$RESN1" | grep -c "$ATOM1"$` == 0 && `grep $CHID2 $WORKDIR/allalt.list | grep -w -e "$RESN2" | grep -c "$ATOM2"$` == 0) then
-        echo $REST | tr '_' ' ' >> $WORKDIR/bphbond.rest
-      else
-        #echo $REST
-      endif
-    end
+    python3 $TOOLS/bphbond.py $WORKDIR/${PDBID}_fixDMC.cif $TOOLS/x3dna-dssr > $WORKDIR/bphbond.rest
 
     #Make Refmac use command files
     if (-e $WORKDIR/stacking.rest || -e $WORKDIR/bphbond.rest) then
@@ -8850,28 +8830,8 @@ else
     awk '{if (NF < 68) {print $0}}' $WORKDIR/tstack.rest | grep -v 'plan 3' > $WORKDIR/stacking.rest
     
     #Generate base pair H-bond restraints
-    python3 $TOOLS/bphbond.py $WORKDIR/${PDBID}_built.cif $TOOLS/x3dna-dssr > $WORKDIR/bphbond.tmp
+    python3 $TOOLS/bphbond.py $WORKDIR/${PDBID}_built.cif $TOOLS/x3dna-dssr > $WORKDIR/bphbond.rest
 
-    #Clean the restraints
-    #Make list of all atoms with alternates
-    $TOOLS/mmcql --format list -c "SELECT auth_asym_id,auth_seq_id,auth_atom_id FROM atom_site WHERE label_alt_id IS NOT NULL;" $WORKDIR/${PDBID}_built.cif >& $WORKDIR/allalt.list
-    
-    #Loop over all restraints
-    foreach REST (`cat $WORKDIR/bphbond.tmp | tr ' ' '_'`) 
-      set CHID1 = `echo $REST | cut -d '_' -f 5`
-      set RESN1 = `echo $REST | cut -d '_' -f 7`
-      set ATOM1 = `echo $REST | cut -d '_' -f 11`
-      set CHID2 = `echo $REST | cut -d '_' -f 14`
-      set RESN2 = `echo $REST | cut -d '_' -f 16`
-      set ATOM2 = `echo $REST | cut -d '_' -f 20`
-      
-      #Only write out restraint if neither party is in the list of atoms with alternates
-      if (`grep $CHID1 $WORKDIR/allalt.list | grep -w -e "$RESN1" | grep -c "$ATOM1"$` == 0 && `grep $CHID2 $WORKDIR/allalt.list | grep -w -e "$RESN2" | grep -c "$ATOM2"$` == 0) then
-        echo $REST | tr '_' ' ' >> $WORKDIR/bphbond.rest
-      else
-        #echo $REST
-      endif
-    end
     #Make Refmac use command files
     echo "external weight scale 5" >  $WORKDIR/nucleic.rest
     if (-e $WORKDIR/stacking.rest) then

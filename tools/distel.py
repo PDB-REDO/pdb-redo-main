@@ -1,7 +1,7 @@
 #!/usr/bin/python
 
 """
-  Version 1.03 2026-11-04
+  Version 1.04 2026-11-26
 
   Calculate  distance and angle restraint violation statistics.
   List rmsZ and outliers.
@@ -37,6 +37,8 @@
     looking for errors" Acta Cryst. D68, p. 484-496 (2012)
 
   Change log
+  Version 1.04
+  - When there are no angle restraints, the rmsZ values are written out as NA.
   Version 1.03
   - For Na and Mg sites the number of ligands, the mean coordination length and the BV score is given
   Version 1.02
@@ -248,6 +250,8 @@ def _main():
                 sys.exit('error: {}'.format(error))
         calc_angle_deviations(angle_matches, atom_site_columns, symmetry)
         calc_metal_ligand_summary(angle_matches, atom_site_columns, symmetry)
+    else:
+        LOG.info('Angle restraint rmsZ: NA NA')
     
     
 # Unused: superseded by the closed-form jackknife_stdev below.
